@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Build your generative AI policy</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='%230b6b5e'%20stroke-width='2'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpath%20d='M12%208V4H8'/%3E%3Crect%20width='16'%20height='12'%20x='4'%20y='8'%20rx='2'/%3E%3Cpath%20d='M2%2014h2'/%3E%3Cpath%20d='M20%2014h2'/%3E%3Cpath%20d='M15%2013v2'/%3E%3Cpath%20d='M9%2013v2'/%3E%3C/svg%3E">
 <style>
   :root{
     --bg:#f6f7f9; --panel:#ffffff; --ink:#1c2530; --muted:#4f5b69;
@@ -125,6 +126,7 @@
   .toast.show{opacity:1; transform:translateX(-50%) translateY(0)}
   footer{padding:16px 24px; border-top:1px solid var(--line); color:var(--muted); font-size:12.5px; background:var(--panel)}
 
+  [hidden]{display:none !important}
   .firstrun{display:flex; gap:10px; align-items:flex-start; justify-content:space-between; padding:9px 12px; background:#fff7e6; border:1px solid #f0d9a8; border-radius:8px; font-size:13px; color:#6b521c; margin-bottom:12px}
   .firstrun button{border:0; background:none; font-size:18px; line-height:1; color:#6b521c; cursor:pointer; padding:0 2px}
   .persist{font-size:12px; color:var(--muted); margin:-8px 0 16px}
@@ -589,8 +591,10 @@ function useCellMd(c){
 function whyCellMd(c){ const v=(c.whyapplies||"").trim(); return v?fmtMd(v):"-"; }
 
 function buildHTML(){
-  const TBL='style="border-collapse:collapse;width:100%"';
-  const TH='style="border:1px solid #cfd6dc;padding:6px 9px;text-align:left;vertical-align:top;background:#eef2f5"';
+  // Legacy presentational attributes (border/cellpadding/bgcolor) alongside inline CSS:
+  // the Canvas visual-editor paste sanitizer strips style attributes but keeps these.
+  const TBL='border="1" cellspacing="0" cellpadding="6" style="border-collapse:collapse;width:100%;border:1px solid #cfd6dc"';
+  const TH='bgcolor="#eef2f5" style="border:1px solid #cfd6dc;padding:6px 9px;text-align:left;vertical-align:top;background:#eef2f5"';
   const TD='style="border:1px solid #cfd6dc;padding:6px 9px;text-align:left;vertical-align:top"';
   let h="<h3>Use of generative AI in this module</h3>\n<p>"+he(generalIntro())+"</p>\n";
   const used=usedOptions();

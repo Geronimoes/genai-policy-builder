@@ -33,3 +33,16 @@ All notable changes to this project are documented here. Format loosely follows
 - Accessibility pass: keyboard-accessible tabs, label associations, screen-reader
   headings, visible focus, reduced-motion support, non-traffic-light option
   colours.
+
+## [2026-06-06]
+
+### Fixed
+- First-run hint can now be dismissed (the `.firstrun` display rule was
+  overriding the `hidden` attribute; added `[hidden]{display:none !important}`).
+- "Copy formatted" output keeps its table styling when pasted into editors that
+  strip inline CSS (for example the Canvas visual editor): added legacy
+  presentational attributes (border, cellpadding, bgcolor) alongside the inline
+  styles.
+
+### Added
+- SVG favicon (Lucide bot style), inline as a data URI, no extra request.
