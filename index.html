@@ -1,0 +1,794 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Build your generative AI policy</title>
+<style>
+  :root{
+    --bg:#f6f7f9; --panel:#ffffff; --ink:#1c2530; --muted:#4f5b69;
+    --line:#dfe3e8; --accent:#0b6b5e; --accent-soft:#e6f1ef;
+    --blue:#1d6fb8; --blue-soft:#e7f0f8; --danger:#b3261e; --danger-soft:#fbeae9;
+    --amber:#b9770d;
+    --o1:#0b6b5e; --o2:#3a57a8; --o3:#7a4a78;
+    --o1-soft:#e6f1ef; --o2-soft:#e9eef8; --o3-soft:#f1e9f1;
+    --shadow:0 1px 3px rgba(20,30,45,.06),0 4px 16px rgba(20,30,45,.05);
+    --radius:10px;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; color:var(--ink); background:var(--bg); line-height:1.55; font-size:16px}
+  a{color:var(--accent)}
+  .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+  :focus-visible{outline:3px solid var(--accent); outline-offset:2px; border-radius:4px}
+  svg.ic{width:15px;height:15px;vertical-align:-3px;margin-right:5px}
+
+  header.top{padding:22px 24px 16px; border-bottom:1px solid var(--line); background:var(--panel)}
+  header.top h1{margin:0 0 10px; font-size:23px; letter-spacing:-.01em}
+  .intro{padding:12px 14px; background:var(--accent-soft); border:1px solid #cfe5e1; border-radius:9px; max-width:84ch}
+  .intro p{margin:0; font-size:14.5px; color:#0a4b43}
+  .privacy{margin:8px 0 0; font-size:12.5px; color:var(--muted)}
+
+  .wrap{display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:0; align-items:start}
+  @media(max-width:980px){ .wrap{grid-template-columns:1fr} }
+  .col-input{padding:18px 24px 90px}
+  .col-output{position:sticky; top:0; max-height:100vh; overflow:auto; padding:18px 24px 90px; border-left:1px solid var(--line); background:#fbfcfd}
+  @media(max-width:980px){ .col-output{position:static; max-height:none; border-left:none; border-top:1px solid var(--line)} }
+  h2.sec{font-size:13px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); margin:0 0 12px}
+
+  .controls{display:flex; align-items:center; gap:14px; flex-wrap:wrap; margin-bottom:10px}
+  .modeseg{display:inline-flex; border:1px solid var(--line); border-radius:8px; overflow:hidden; background:#fff}
+  .modeseg button{border:0; background:#fff; padding:7px 14px; font-size:13.5px; cursor:pointer; color:var(--muted)}
+  .modeseg button[aria-checked="true"]{background:var(--accent); color:#fff; font-weight:600}
+  .progress{font-size:13px; color:var(--muted)}
+  .modehint{font-size:12.5px; color:var(--muted); margin:-2px 0 12px; max-width:82ch}
+  .req{color:var(--amber); font-weight:700}
+  .toolbar{display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:18px}
+  .spacer{flex:1}
+  .saved{font-size:12px; color:var(--muted)}
+
+  button{font:inherit; cursor:pointer; border-radius:7px; border:1px solid var(--line); background:#fff; padding:8px 13px; font-size:14px}
+  button:hover{border-color:#9aa6b2}
+  button.primary{background:var(--accent); color:#fff; border-color:var(--accent); font-weight:600}
+  button.primary:hover{filter:brightness(1.07)}
+  button.ghost{color:var(--muted)}
+  button.btn-dup{color:var(--blue); border-color:#bcd5ea}
+  button.btn-dup:hover{background:var(--blue-soft); border-color:var(--blue)}
+  button.btn-del{color:var(--danger); border-color:#e8c5c2}
+  button.btn-del:hover{background:var(--danger-soft); border-color:var(--danger)}
+
+  .card{background:var(--panel); border:1px solid var(--line); border-radius:var(--radius); box-shadow:var(--shadow); margin-bottom:16px; overflow:hidden}
+  .card-head{display:flex; align-items:flex-end; gap:10px; padding:11px 13px; border-bottom:1px solid var(--line); background:#fcfdfe}
+  .card-head.collapsed{border-bottom:none; align-items:center}
+  .card-head .num{width:25px; height:25px; flex:0 0 25px; border-radius:6px; background:var(--accent); color:#fff; font-size:13px; font-weight:600; display:grid; place-items:center; margin-bottom:2px}
+  .namewrap{flex:1; display:flex; flex-direction:column; gap:3px}
+  .namewrap .tinylabel{font-size:11.5px; color:var(--muted); font-weight:600}
+  .card-head input.cname{border:1px solid var(--line); border-radius:7px; padding:7px 9px; font-size:15px; font-weight:600; color:var(--ink); background:#fff; width:100%}
+  .collapsetoggle{flex:0 0 auto; padding:5px 10px; font-size:12.5px; color:var(--accent); border-color:#bcdbd5; background:#f1f8f6}
+  .collapsetoggle:hover{border-color:var(--accent); background:var(--accent-soft)}
+  .summary{padding:10px 14px; font-size:13.5px; color:var(--muted); display:flex; gap:8px; align-items:baseline; flex-wrap:wrap}
+
+  .card-body{padding:14px}
+  .zone-label{font-size:12px; font-weight:700; text-transform:uppercase; letter-spacing:.05em; color:var(--muted); margin:4px 0 10px; display:flex; align-items:center; gap:8px}
+  .zone-label::after{content:""; flex:1; height:1px; background:var(--line)}
+  .zone-decide .zone-label{color:var(--accent)}
+
+  .field{margin-bottom:13px}
+  .field > label{display:block; font-size:14px; font-weight:600; margin-bottom:4px}
+  .field .hint{font-size:12.5px; color:var(--muted); margin:-1px 0 6px; font-weight:400}
+  textarea,input.txt,select{width:100%; border:1px solid var(--line); border-radius:7px; padding:9px; font:inherit; font-size:14px; background:#fff; color:var(--ink); resize:vertical}
+  textarea{min-height:48px}
+  textarea:focus,input:focus,select:focus{outline:2px solid var(--accent-soft); border-color:var(--accent)}
+
+  .plainrow{display:flex; align-items:center; gap:7px; font-size:12.5px; color:var(--muted); margin:-4px 0 8px}
+  .plainrow input{width:auto}
+  .guidance{border:1px dashed #b9c6cf; background:#f3f8f6; border-radius:8px; padding:11px 13px; margin:2px 0 13px; font-size:13px; display:none}
+  .guidance.show{display:block}
+  .guidance h4{margin:0 0 6px; font-size:12.5px; color:var(--accent); text-transform:uppercase; letter-spacing:.04em}
+  .guidance dl{margin:0; display:grid; grid-template-columns:auto 1fr; gap:4px 10px}
+  .guidance dt{font-weight:600; color:#33433d}
+  .guidance dd{margin:0; color:#2f3b35}
+
+  .optslabel{font-size:14px; font-weight:600; margin-bottom:2px}
+  .optssub{font-size:12.5px; color:var(--muted); margin-bottom:7px}
+  .opts{display:flex; gap:8px; flex-wrap:wrap; margin-bottom:4px}
+  .opt{flex:1; min-width:175px; border:1.5px solid var(--line); border-radius:8px; padding:10px 11px; cursor:pointer; background:#fff; transition:.12s}
+  .opt:hover{border-color:#9aa6b2}
+  .opt .otop{display:flex; align-items:baseline; gap:7px}
+  .opt input{margin-right:3px}
+  .opt .oname{font-weight:700; font-size:14.5px}
+  .opt .osub{display:block; color:var(--muted); margin-top:4px; font-size:12px; line-height:1.4}
+  .opt.sel-1{border-color:var(--o1); background:var(--o1-soft)} .opt.sel-1 .oname{color:var(--o1)}
+  .opt.sel-2{border-color:var(--o2); background:var(--o2-soft)} .opt.sel-2 .oname{color:var(--o2)}
+  .opt.sel-3{border-color:var(--o3); background:var(--o3-soft)} .opt.sel-3 .oname{color:var(--o3)}
+
+  .clarity{display:flex; align-items:center; gap:8px; font-size:13.5px; margin-top:4px}
+  .clarity input{width:auto}
+  .card-foot{padding:8px 13px; border-top:1px solid var(--line); display:flex; gap:8px; justify-content:flex-end; background:#fcfdfe}
+
+  .tablist{display:flex; gap:4px; margin-bottom:12px; flex-wrap:wrap}
+  .tab{padding:7px 12px; border-radius:7px; border:1px solid var(--line); background:#fff; font-size:13px; cursor:pointer; color:var(--muted)}
+  .tab[aria-selected="true"]{background:var(--ink); color:#fff; border-color:var(--ink)}
+  .out-actions{display:flex; gap:8px; margin-bottom:12px; flex-wrap:wrap}
+  .preview{background:#fff; border:1px solid var(--line); border-radius:var(--radius); padding:18px 20px; box-shadow:var(--shadow); font-size:14px}
+  .preview h3{font-size:16px; margin:18px 0 8px} .preview h3:first-child{margin-top:0}
+  .preview h4{font-size:14px; margin:14px 0 5px}
+  .preview p{margin:0 0 9px}
+  .preview blockquote{margin:0 0 9px; padding:8px 12px; border-left:3px solid var(--line); background:#f7f9fa; color:#39454f}
+  .preview table{border-collapse:collapse; width:100%; font-size:12.5px; margin:8px 0}
+  .preview th,.preview td{border:1px solid var(--line); padding:7px 9px; text-align:left; vertical-align:top}
+  .preview th{background:#eef2f5}
+  pre.code{background:#0f1722; color:#d7e0ea; border-radius:var(--radius); padding:14px 16px; overflow:auto; font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; font-size:12.5px; line-height:1.5; white-space:pre-wrap; word-break:break-word}
+  .empty{color:var(--muted); font-size:14px; padding:30px 12px; text-align:center; border:1px dashed var(--line); border-radius:var(--radius)}
+
+  .toast{position:fixed; bottom:20px; left:50%; transform:translateX(-50%) translateY(20px); opacity:0; background:var(--ink); color:#fff; padding:10px 16px; border-radius:8px; font-size:14px; transition:.2s; pointer-events:none; z-index:9}
+  .toast.show{opacity:1; transform:translateX(-50%) translateY(0)}
+  footer{padding:16px 24px; border-top:1px solid var(--line); color:var(--muted); font-size:12.5px; background:var(--panel)}
+
+  .firstrun{display:flex; gap:10px; align-items:flex-start; justify-content:space-between; padding:9px 12px; background:#fff7e6; border:1px solid #f0d9a8; border-radius:8px; font-size:13px; color:#6b521c; margin-bottom:12px}
+  .firstrun button{border:0; background:none; font-size:18px; line-height:1; color:#6b521c; cursor:pointer; padding:0 2px}
+  .persist{font-size:12px; color:var(--muted); margin:-8px 0 16px}
+  .outhelp{font-size:12.5px; color:var(--muted); margin:-4px 0 12px; line-height:1.45}
+
+  @media (prefers-reduced-motion: reduce){ *{transition:none !important; animation:none !important} }
+</style>
+</head>
+<body>
+<header class="top">
+  <h1>Build your generative AI policy</h1>
+  <div class="intro">
+    <p>Deciding on a generative AI policy for your assessments can be challenging. This tool does not make the decision for you. It walks you through what to consider for each assessment in your course, then turns your answers into a formatted overview you can copy straight into your course manual or Canvas.</p>
+  </div>
+  <p class="privacy">Your answers stay in your browser on this device. Nothing is sent anywhere.</p>
+</header>
+
+<div class="wrap">
+  <section class="col-input" aria-label="Inputs">
+    <h2 class="sec">Your assessments</h2>
+
+    <div class="firstrun" id="firstRun" hidden>
+      <span>New here? Just start typing, or use <strong>Add example</strong> to see a filled-in one. Only need the table? Switch to <strong>Quick fill</strong>.</span>
+      <button type="button" id="dismissHint" aria-label="Dismiss this hint">&times;</button>
+    </div>
+
+    <div class="controls">
+      <div class="modeseg" id="modeseg" role="radiogroup" aria-label="Detail mode">
+        <button type="button" role="radio" data-mode="guided" aria-checked="true">Guided</button>
+        <button type="button" role="radio" data-mode="quick" aria-checked="false">Quick fill</button>
+      </div>
+      <span class="progress" id="progress" aria-live="polite"></span>
+      <span class="spacer"></span>
+      <span class="saved" id="savedNote"></span>
+    </div>
+    <p class="modehint" id="modehint"></p>
+
+    <div class="toolbar">
+      <button type="button" class="primary" id="addBtn">+ Add assessment</button>
+      <button type="button" id="exampleBtn">Add example</button>
+      <button type="button" id="importBtn"></button>
+      <button type="button" id="exportBtn"></button>
+      <span class="spacer"></span>
+      <button type="button" class="ghost btn-del" id="clearBtn">Clear all</button>
+    </div>
+    <input type="file" id="fileInput" accept=".md,.markdown,.txt" style="display:none">
+    <p class="persist">Your work is saved automatically in this browser on this device. Use <strong>Export</strong> to back it up or move it to another computer.</p>
+
+    <div id="components"></div>
+  </section>
+
+  <section class="col-output" aria-label="Output">
+    <h2 class="sec">Output</h2>
+    <div class="tablist" id="tabs" role="tablist" aria-label="Output format">
+      <button type="button" class="tab" role="tab" data-tab="preview" id="tab-preview" aria-selected="true" aria-controls="outBody">Student page (preview)</button>
+      <button type="button" class="tab" role="tab" data-tab="markdown" id="tab-markdown" aria-selected="false" tabindex="-1" aria-controls="outBody">Markdown</button>
+      <button type="button" class="tab" role="tab" data-tab="html" id="tab-html" aria-selected="false" tabindex="-1" aria-controls="outBody">HTML (for Canvas)</button>
+      <button type="button" class="tab" role="tab" data-tab="record" id="tab-record" aria-selected="false" tabindex="-1" aria-controls="outBody">Reasoning record</button>
+    </div>
+    <div class="out-actions" id="outActions"></div>
+    <p class="outhelp" id="outHelp"></p>
+    <div id="outBody" role="tabpanel" aria-labelledby="tab-preview" tabindex="0"></div>
+  </section>
+</div>
+
+<footer>
+  Policy guidance and option wording: FSE generative AI working group (June 2026). Tool design and wording: Jeroen Moes. Built and accessibility-audited with Claude Code (Anthropic). <a href="https://github.com/Geronimoes/genai-policy-builder" target="_blank" rel="noopener">Source code</a>.
+</footer>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+//// ---- Baked-in content (prepared from the three documents, June 2026 version) ----
+const PURPOSES = [
+  {k:"feedback", group:"Supporting and checking learning", name:"Feedback for learning", q:"What feedback will help students improve?",
+   visible:"The work, process or decision-making on which feedback is given.",
+   guide:"GenAI can often be part of the learning process. Be clear whether feedback is on the student's own work, GenAI-supported work, or the student's use of GenAI.",
+   plain:"Be clear about whose work the feedback is really about.",
+   check:"Is it clear what the feedback is based on?"},
+  {k:"diagnosis", group:"Supporting and checking learning", name:"Diagnosis of current understanding or skill", q:"What can the student currently do or understand?",
+   visible:"The student's current level at that point in the learning process.",
+   guide:"If the purpose is to see what students can currently do unaided, restrict GenAI for that diagnostic moment. This does not mean GenAI is prohibited elsewhere in the module.",
+   plain:"If you need to see what a student can do alone, turn GenAI off just for that check.",
+   check:"Would GenAI use give a misleading picture of the student's current level?"},
+  {k:"development", group:"Supporting and checking learning", name:"Development over time", q:"Is the student showing growth in knowledge, skill, judgement or self-direction?",
+   visible:"Progress, feedback uptake, changing choices and increasing independence.",
+   guide:"GenAI may support parts of the process, but development, choices and feedback use must remain visible. Task-specific conditions are usually more appropriate than a general prohibition.",
+   plain:"Let GenAI help, but keep the student's growth and choices visible.",
+   check:"Are development and choices visible, rather than only the final product?"},
+  {k:"ilo", group:"Certifying what students can do", name:"Assessment of module ILO achievement", q:"Has the student demonstrated the module ILOs?",
+   visible:"The knowledge, understanding, reasoning, skill or judgement described in the ILOs.",
+   guide:"Start from the ILOs. GenAI may be allowed if the student's achievement remains assessable. Use task-specific restrictions where GenAI would replace the achievement.",
+   plain:"Start from the learning outcomes. Allow GenAI unless it would do the thing you are grading.",
+   check:"Could a student pass without demonstrating the ILOs themselves?"},
+  {k:"unaided", group:"Certifying what students can do", name:"Independent unaided performance", q:"Can the student perform this skill without support?",
+   visible:"The unaided performance itself.",
+   guide:"Restrict GenAI only for the component where unaided performance is the construct being assessed. This usually requires a meaningful design safeguard, not only a written prohibition.",
+   plain:"If you are testing the skill itself, restrict GenAI, and back it with a real safeguard, not just a rule.",
+   check:"Is unaided performance genuinely central to the ILO or task?"},
+  {k:"programme", group:"Certifying what students can do", name:"Programme-level certification or final qualification", q:"Can we responsibly conclude that the student has achieved the programme-level outcomes?",
+   visible:"Integrated achievement, independence and final-level competence.",
+   guide:"Use multiple sources of evidence. GenAI may be appropriate in some components and restricted in others. Avoid relying on a single prohibition as proof of programme-level achievement.",
+   plain:"Judge the qualification on several pieces of evidence, not one banned task.",
+   check:"Is the judgement based on sufficient evidence across tasks or moments?"},
+  {k:"authentic", group:"Applied and authentic work", name:"Authentic or professional application", q:"Can the student apply knowledge and skills responsibly in a realistic context?",
+   visible:"Professional judgement, validation, contextualisation and accountability.",
+   guide:"GenAI use may be appropriate if it reflects realistic professional practice. Assessment should focus on judgement, validation and accountability, not only on the produced artefact.",
+   plain:"If professionals would use GenAI here, allow it, but grade the student's judgement, not just the output.",
+   check:"Is student judgement still assessable?"},
+  {k:"collab", group:"Applied and authentic work", name:"Collaboration or co-creation", q:"What is the collective output, and what did each student contribute and learn?",
+   visible:"Individual contribution, reasoning, role and accountability.",
+   guide:"Treat GenAI as one possible form of support within a broader collaborative process. Make individual contribution and accountability visible.",
+   plain:"Make sure you can still see what each student personally contributed.",
+   check:"Can individual achievement be identified sufficiently?"},
+  {k:"ideation", group:"Applied and authentic work", name:"Exploration, ideation or creativity", q:"Can the student generate, select, develop and justify possibilities?",
+   visible:"Selection, transformation, judgement and rationale.",
+   guide:"GenAI can often support ideation. The assessment should focus on how students select, develop, adapt and justify ideas.",
+   plain:"GenAI can help generate ideas. Grade how the student picks and develops them.",
+   check:"Are students assessed on choices and development, not only on generated ideas?"},
+  {k:"reflection", group:"Applied and authentic work", name:"Personal or professional reflection", q:"Can the student make sense of their own experience, feedback and development?",
+   visible:"Concrete experience, interpretation, feedback uptake and future action.",
+   guide:"GenAI may support language or structure where appropriate, but the experience, interpretation and learning must be the student's own.",
+   plain:"GenAI can tidy the writing, but the experience and insight must be the student's own.",
+   check:"Is the reflection grounded in concrete experience and feedback?"}
+];
+const PURPOSE_GROUPS = ["Supporting and checking learning","Certifying what students can do","Applied and authentic work"];
+
+const OPTIONS = {
+  "1":{name:"Allowed", explain:"GenAI may support the work, but it cannot replace the student's own achievement. (Option 1)", policy:"Allowed", recordLabel:"GenAI allowed (Option 1)",
+    student:"You may use generative AI for this assessment task, provided that your own achievement remains visible and assessable. You must critically review, understand and take responsibility for everything you submit. Generative AI may support your work, but it may not replace your own reasoning, analysis, interpretation, judgement or substantive contribution."},
+  "2":{name:"Partially allowed", explain:"GenAI may be used only for the specific purposes you list below. (Option 2)", policy:"Partially allowed", recordLabel:"GenAI partially allowed (Option 2)",
+    student:"You may use generative AI only for the purposes explicitly permitted for this assessment task. If a type of generative AI use is not explicitly permitted, you should assume that it is not allowed for that task."},
+  "3":{name:"Not allowed", explain:"No GenAI for assessed work, because unaided performance is what is being assessed. (Option 3)", policy:"Not allowed", recordLabel:"GenAI not allowed (Option 3)",
+    student:"You may not use generative AI for this assessment task, because the assessment is designed to evaluate your own knowledge, understanding, reasoning, skills or performance without support from generative AI. This means that generative AI must not be used to generate, rewrite, translate, analyse, solve, code, structure or otherwise produce any part of the work submitted for assessment, unless the task instructions explicitly state otherwise."}
+};
+
+const GENERAL_DEFAULT = "Generative AI may be used in this module, unless the instructions for a specific assessment task state that its use is restricted or not allowed. For all assessed work, your submission must allow the examiner to assess your own knowledge, understanding, reasoning and skills. You remain responsible for the accuracy, quality and integrity of your work, including any part of the work for which you used generative AI.";
+const GENERAL_BANNED = "Generative AI is not allowed for assessed work in this module. For all assessed work, your submission must allow the examiner to assess your own knowledge, understanding, reasoning and skills. You remain responsible for the accuracy, quality and integrity of your work.";
+
+const TRANSPARENCY_NOTE = "Transparency means that you can explain, clarify and account for what you submit. This applies to generative AI use, but it is not limited to generative AI. For example, if you use sources, methods, code, calculations, arguments or feedback in your work, you must be able to explain how you used them and how they relate to your own contribution.";
+
+const STATEMENT = ["I used generative AI for: [purpose].",
+  "The tool(s) I used were: [tool name(s), if relevant].",
+  "The parts of my work affected by this use were: [brief description].",
+  "I have checked the accuracy and quality of the submitted work and take responsibility for it."];
+
+const TRANSP_OPTS = ["No specific statement required","Short transparency statement","In the submitted product (footnote, reference, comment or methods note)","Other format"];
+const TRANSP_DEFAULT = TRANSP_OPTS[0];
+
+const ICONS = {
+  download:'<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>',
+  upload:'<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>'
+};
+
+// reason fields are guided-only; decide fields feed the student table (marked with *)
+const OUTPUT_FIELDS = ["permitted","notpermitted","whyapplies"];
+const FIELDS = [
+  {id:"ilo", zone:"reason", modes:["guided"], label:"Which learning outcomes?", hint:"Which ILOs does this assessment address?"},
+  {id:"achievement", zone:"reason", modes:["guided"], label:"What must students show they can do?", hint:"In this task, students must show that they can..."},
+  {id:"visible", zone:"reason", modes:["guided"], label:"What must stay the student's own work?", hint:"What must remain visible as their own knowledge, reasoning, skill, judgement or process?"},
+  {id:"support", zone:"reason", modes:["guided"], label:"Where could GenAI help?", hint:"Where, if anywhere, could GenAI support without replacing what is assessed?"},
+  {id:"substitution", zone:"reason", modes:["guided"], label:"Could GenAI do the assessed work for them?", hint:"Could GenAI replace or obscure the achievement? No / Partly / Yes, and why."},
+  {id:"permitted", zone:"decide", modes:["guided","quick"], hideFor:["3"], label:"What students may use GenAI for", hint:"e.g. brainstorming, outlining, language improvement, feedback on clarity, practice questions. Line breaks and basic formatting are allowed."},
+  {id:"notpermitted", zone:"decide", modes:["guided","quick"], hideFor:["3"], label:"What students may not use it for", hint:"e.g. writing the analysis, generating final answers, producing submitted code, replacing their own reasoning."},
+  {id:"whyapplies", zone:"decide", modes:["guided","quick"], label:"Why this option?", hint:"Briefly, why does this fit the assessment? Students will see this, related to the purpose, ILOs or criteria."},
+  {id:"safeguard", zone:"decide", modes:["guided"], label:"Design safeguard (partial or not allowed)", hint:"What makes the restriction meaningful in practice? Visible process, in-class work, oral explanation, supervised work. A written ban alone is not enough.", showFor:["2","3"]}
+];
+
+const MODE_HINTS = {
+  guided:"Guided: reason from the purpose of each assessment towards an option, then communicate it. Fields marked with an amber * appear on the student-facing page.",
+  quick:"Quick fill: only the fields that build the student-facing table are shown. Best when the reasoning is already settled (for example an unchanged module) and you just need the template filled out."
+};
+
+function EXAMPLE(){ return {
+  name:"Methodology essay", purpose:"ilo",
+  ilo:"Select and justify an appropriate research method for a given question (ILO 2, 3).",
+  achievement:"select a suitable method, justify the choice, and explain its limitations in their own words.",
+  visible:"The student's own reasoning behind the method choice and its critical justification.",
+  support:"Orientation, finding background literature, and feedback on the clarity of writing.",
+  substitution:"Partly. GenAI could generate a plausible-sounding justification, replacing the student's own reasoning.",
+  option:"2",
+  whyapplies:"The point of this task is the student's own methodological reasoning. GenAI may help with orientation and language, but the justification must be theirs.",
+  safeguard:"Students submit a short annotated outline of their reasoning and briefly discuss the method choice in tutorial.",
+  permitted:"Brainstorming the research question, locating background literature, and feedback on language and clarity.",
+  notpermitted:"Generating the methodological justification, writing the analysis, or producing the final argument.",
+  transparency:"Short transparency statement", clarity:true, _collapsed:false }; }
+
+//// ---- State ----
+const LS_KEY = "fse-genai-tool-v1";
+let state = migrate(load()) || {mode:"guided", components:[]};
+if(!state.mode) state.mode="guided";
+
+function blank(){ return {name:"", purpose:"", ilo:"", achievement:"", visible:"", support:"", substitution:"",
+  option:"", whyapplies:"", safeguard:"", permitted:"", notpermitted:"", transparency:TRANSP_DEFAULT, clarity:false, _collapsed:false}; }
+
+function migrate(s){
+  if(!s || !s.components) return s;
+  s.components.forEach(function(c){
+    if(c.transparency===undefined){ c.transparency = (c.disclosure && c.disclosure!=="No") ? "Short transparency statement" : TRANSP_DEFAULT; }
+    if(c.whyapplies===undefined){ c.whyapplies = c.rationale || ""; }
+    delete c.disclosure; delete c.rationale;
+  });
+  return s;
+}
+
+function addComponent(render){
+  const c = blank(); c.name = "Assessment " + (state.components.length+1);
+  state.components.push(c);
+  if(render){ renderInputs(); renderOutput(); save(); }
+}
+if(!state.components.length) addComponent(false);
+
+function load(){ try{ return JSON.parse(localStorage.getItem(LS_KEY)); }catch(e){ return null; } }
+function save(){
+  try{ localStorage.setItem(LS_KEY, JSON.stringify(state)); document.getElementById("savedNote").textContent = "Saved on this device"; }
+  catch(e){ document.getElementById("savedNote").textContent = ""; }
+  updateProgress();
+}
+function isReady(c){
+  if(!c.name || !c.name.trim() || !c.option) return false;
+  if(!c.whyapplies || !c.whyapplies.trim()) return false;
+  if(c.option==="3") return true;
+  return !!(c.permitted && c.permitted.trim() && c.notpermitted && c.notpermitted.trim());
+}
+function updateProgress(){
+  const total=state.components.length, ready=state.components.filter(isReady).length;
+  document.getElementById("progress").textContent = ready+" of "+total+" assessment"+(total===1?"":"s")+" ready for the table";
+}
+
+//// ---- Render inputs ----
+const elComponents = document.getElementById("components");
+function renderInputs(){
+  elComponents.innerHTML = "";
+  state.components.forEach(function(c,i){ elComponents.appendChild(componentCard(c,i)); });
+  updateProgress();
+}
+function star(){ const s=document.createElement("span"); s.className="req"; s.textContent=" *"; s.title="Appears on the student-facing page"; return s; }
+
+function componentCard(c,i){
+  const card = document.createElement("div"); card.className="card";
+  const h = document.createElement("h3"); h.className="sr-only"; h.textContent="Assessment "+(i+1)+": "+(c.name||"untitled"); card.appendChild(h);
+  const guided = state.mode==="guided";
+
+  const head = document.createElement("div"); head.className="card-head"+(c._collapsed?" collapsed":"");
+  const num = document.createElement("div"); num.className="num"; num.textContent=i+1;
+  const nameWrap = document.createElement("div"); nameWrap.className="namewrap";
+  const nid="name-"+i;
+  if(!c._collapsed){
+    const tl=document.createElement("label"); tl.className="tinylabel"; tl.setAttribute("for",nid); tl.textContent="Title of the assessment:";
+    if(guided) tl.appendChild(star()); nameWrap.appendChild(tl);
+  }
+  const name = document.createElement("input"); name.className="cname"; name.id=nid; name.value=c.name; name.placeholder="e.g. Final essay, Lab report, Oral exam";
+  name.setAttribute("aria-label","Title of assessment "+(i+1));
+  name.oninput = function(){ c.name=name.value; h.textContent="Assessment "+(i+1)+": "+(c.name||"untitled"); renderOutput(); save(); };
+  nameWrap.appendChild(name);
+  const collapse = document.createElement("button"); collapse.type="button"; collapse.className="collapsetoggle";
+  collapse.innerHTML = c._collapsed ? "Expand &#9662;" : "Collapse &#9652;";
+  collapse.setAttribute("aria-expanded", c._collapsed?"false":"true");
+  collapse.onclick = function(){ c._collapsed=!c._collapsed; renderInputs(); save(); };
+  head.append(num,nameWrap,collapse); card.append(head);
+
+  if(c._collapsed){
+    const sum = document.createElement("div"); sum.className="summary";
+    const opt = c.option ? OPTIONS[c.option].recordLabel : "no option yet";
+    sum.innerHTML = "<strong>"+esc(c.name||"untitled")+"</strong> &middot; "+opt+" &middot; "+(isReady(c)?"ready":"incomplete");
+    card.append(sum); return card;
+  }
+
+  const body = document.createElement("div"); body.className="card-body";
+
+  // REASON zone (guided only)
+  if(guided){
+    const rz = document.createElement("div"); rz.className="zone-reason";
+    rz.innerHTML = '<div class="zone-label">Think it through (private notes)</div>';
+
+    const pf = document.createElement("div"); pf.className="field";
+    const pid="purpose-"+i;
+    pf.innerHTML = '<label for="'+pid+'">What are you assessing here?</label><div class="hint">Pick the closest purpose to get tailored guidance, or leave blank if none fits.</div>';
+    const sel = document.createElement("select"); sel.id=pid;
+    const ph=document.createElement("option"); ph.value=""; ph.textContent="Select a purpose..."; sel.appendChild(ph);
+    PURPOSE_GROUPS.forEach(function(g){
+      const og=document.createElement("optgroup"); og.label=g;
+      PURPOSES.filter(function(p){return p.group===g;}).forEach(function(p){ const o=document.createElement("option"); o.value=p.k; o.textContent=p.name; if(c.purpose===p.k) o.selected=true; og.appendChild(o); });
+      sel.appendChild(og);
+    });
+    pf.appendChild(sel);
+    const guide = document.createElement("div"); guide.className="guidance";
+    const plainRow = document.createElement("label"); plainRow.className="plainrow";
+    const pcb=document.createElement("input"); pcb.type="checkbox"; pcb.checked=plainState; pcb.id="plain-"+i;
+    pcb.onchange=function(){ plainState=pcb.checked; updateGuidance(guide,c.purpose); };
+    plainRow.append(pcb, document.createTextNode("Plain language"));
+    sel.onchange=function(){ c.purpose=sel.value; updateGuidance(guide,c.purpose); renderOutput(); save(); };
+    pf.appendChild(plainRow); pf.appendChild(guide);
+    updateGuidance(guide,c.purpose);
+    rz.appendChild(pf);
+
+    FIELDS.filter(function(f){return f.zone==="reason";}).forEach(function(f){
+      rz.appendChild(fieldEl(c,f,i,function(){ renderOutput(); save(); }));
+    });
+    body.append(rz);
+  }
+
+  // DECIDE zone
+  const dz = document.createElement("div"); dz.className="zone-decide"; if(guided) dz.style.marginTop="14px";
+  dz.innerHTML = '<div class="zone-label">'+(guided?"Decide and communicate":"Fill the student-facing table")+'</div>';
+
+  // option picker
+  const optsWrap = document.createElement("div"); optsWrap.className="field"; optsWrap.setAttribute("role","radiogroup"); optsWrap.setAttribute("aria-label","Policy for assessment "+(i+1));
+  const ol=document.createElement("div"); ol.className="optslabel"; ol.textContent="Your generative AI policy for this assessment"; if(guided) ol.appendChild(star());
+  const os=document.createElement("div"); os.className="optssub"; os.textContent="Select one. The tool does not choose for you.";
+  optsWrap.append(ol,os);
+  const opts = document.createElement("div"); opts.className="opts";
+  ["1","2","3"].forEach(function(k){
+    const o = OPTIONS[k];
+    const lab = document.createElement("label"); lab.className="opt"+(c.option===k?" sel-"+k:"");
+    const top=document.createElement("div"); top.className="otop";
+    const r = document.createElement("input"); r.type="radio"; r.name="opt-"+i; r.checked=c.option===k;
+    r.setAttribute("aria-label",o.name+". "+o.explain);
+    r.onchange = function(){ c.option=k; renderInputs(); renderOutput(); save(); };
+    const nm=document.createElement("span"); nm.className="oname"; nm.textContent=o.name;
+    top.append(r,nm);
+    const sub=document.createElement("span"); sub.className="osub"; sub.textContent=o.explain;
+    lab.append(top,sub); opts.appendChild(lab);
+  });
+  optsWrap.appendChild(opts); dz.appendChild(optsWrap);
+
+  FIELDS.filter(function(f){return f.zone==="decide" && f.modes.indexOf(state.mode)!==-1;}).forEach(function(f){
+    if(f.showFor && f.showFor.indexOf(c.option)===-1) return;
+    if(f.hideFor && f.hideFor.indexOf(c.option)!==-1) return;
+    dz.appendChild(fieldEl(c,f,i,function(){ renderOutput(); save(); }));
+  });
+
+  // transparency requirement
+  const tr = document.createElement("div"); tr.className="field";
+  const tid="transp-"+i;
+  const trl=document.createElement("label"); trl.setAttribute("for",tid); trl.textContent="Transparency requirement"; if(guided) trl.appendChild(star());
+  tr.appendChild(trl);
+  const trh=document.createElement("div"); trh.className="hint"; trh.textContent="What students must do to be transparent about GenAI use for this task."; tr.appendChild(trh);
+  const tsel = document.createElement("select"); tsel.id=tid;
+  TRANSP_OPTS.forEach(function(d){ const op=document.createElement("option"); op.value=d; op.textContent=d; if(c.transparency===d) op.selected=true; tsel.appendChild(op); });
+  tsel.onchange = function(){ c.transparency=tsel.value; renderOutput(); save(); };
+  tr.appendChild(tsel); dz.appendChild(tr);
+
+  if(guided){
+    const clar = document.createElement("label"); clar.className="clarity";
+    const cb = document.createElement("input"); cb.type="checkbox"; cb.checked=!!c.clarity;
+    cb.onchange = function(){ c.clarity=cb.checked; renderOutput(); save(); };
+    clar.append(cb, document.createTextNode("The student instructions are clear, concrete and task-specific"));
+    dz.appendChild(clar);
+  }
+
+  body.append(dz); card.append(body);
+
+  const foot = document.createElement("div"); foot.className="card-foot";
+  const dup = document.createElement("button"); dup.type="button"; dup.className="btn-dup"; dup.textContent="Duplicate";
+  dup.onclick = function(){ const cp=JSON.parse(JSON.stringify(c)); cp.name=(c.name||"Assessment")+" (copy)"; cp._collapsed=false; state.components.splice(i+1,0,cp); renderInputs(); renderOutput(); save(); };
+  const del = document.createElement("button"); del.type="button"; del.className="btn-del"; del.textContent="Remove";
+  del.onclick = function(){ state.components.splice(i,1); if(!state.components.length) addComponent(false); renderInputs(); renderOutput(); save(); };
+  foot.append(dup,del); card.append(foot);
+  return card;
+}
+
+function fieldEl(c,f,i,onchange){
+  const wrap = document.createElement("div"); wrap.className="field";
+  const fid = "f-"+i+"-"+f.id;
+  const lab = document.createElement("label"); lab.textContent=f.label; lab.setAttribute("for",fid);
+  if(state.mode==="guided" && OUTPUT_FIELDS.indexOf(f.id)!==-1) lab.appendChild(star());
+  wrap.appendChild(lab);
+  if(f.hint){ const hh=document.createElement("div"); hh.className="hint"; hh.id=fid+"-hint"; hh.textContent=f.hint; wrap.appendChild(hh); }
+  const input = document.createElement("textarea"); input.value=c[f.id]||"";
+  input.id=fid; if(f.hint) input.setAttribute("aria-describedby",fid+"-hint");
+  input.oninput = function(){ c[f.id]=input.value; onchange(); };
+  wrap.appendChild(input);
+  return wrap;
+}
+
+let plainState = false;
+function updateGuidance(el,pk){
+  const p = PURPOSES.filter(function(x){return x.k===pk;})[0];
+  if(!p){ el.className="guidance"; el.innerHTML=""; return; }
+  el.className="guidance show";
+  if(plainState){
+    el.innerHTML = '<h4>In plain terms: '+p.name+'</h4><dl>'+
+      '<dt>Keep visible</dt><dd>'+p.visible+'</dd><dt>Guidance</dt><dd>'+p.plain+'</dd><dt>Quick check</dt><dd>'+p.check+'</dd></dl>';
+  } else {
+    el.innerHTML = '<h4>Guidance for: '+p.name+'</h4><dl>'+
+      '<dt>Core question</dt><dd>'+p.q+'</dd><dt>Keep visible</dt><dd>'+p.visible+'</dd><dt>Decision guidance</dt><dd>'+p.guide+'</dd><dt>Quality check</dt><dd>'+p.check+'</dd></dl>';
+  }
+}
+
+//// ---- formatting helpers (line breaks + inline bold/italic) ----
+function he(s){ return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"); }
+function fmtHtml(s){
+  let t=he(s);
+  t=t.replace(/\*\*([^*]+)\*\*/g,"<strong>$1</strong>");
+  t=t.replace(/(^|[^*])\*([^*\n]+)\*/g,"$1<em>$2</em>");
+  t=t.replace(/_([^_\n]+)_/g,"<em>$1</em>");
+  return t.replace(/\n/g,"<br>");
+}
+function fmtMd(s){ return String(s).replace(/\|/g,"\\|").replace(/\n/g,"<br>"); }
+function esc(s){ return String(s).replace(/\|/g,"\\|").replace(/\n+/g," "); }
+function oneLine(s){ return String(s).replace(/\s*\n\s*/g," ").trim(); }
+function nameOr(c){ return (c.name&&c.name.trim())?c.name.trim():"-"; }
+
+//// ---- Output ----
+let curTab = "preview";
+const tabs = document.getElementById("tabs");
+const tabBtns = [].slice.call(tabs.querySelectorAll('[role="tab"]'));
+function selectTab(name,focus){
+  curTab=name;
+  tabBtns.forEach(function(b){ const on=b.dataset.tab===name; b.setAttribute("aria-selected",on?"true":"false"); b.tabIndex=on?0:-1; if(on && focus) b.focus(); });
+  document.getElementById("outBody").setAttribute("aria-labelledby","tab-"+name);
+  renderOutput();
+}
+tabs.addEventListener("click",function(e){ const t=e.target.closest('[role="tab"]'); if(t) selectTab(t.dataset.tab,false); });
+tabs.addEventListener("keydown",function(e){
+  const idx=tabBtns.findIndex(function(b){return b.dataset.tab===curTab;});
+  if(e.key==="ArrowRight"||e.key==="ArrowDown"){ e.preventDefault(); selectTab(tabBtns[(idx+1)%tabBtns.length].dataset.tab,true); }
+  else if(e.key==="ArrowLeft"||e.key==="ArrowUp"){ e.preventDefault(); selectTab(tabBtns[(idx-1+tabBtns.length)%tabBtns.length].dataset.tab,true); }
+  else if(e.key==="Home"){ e.preventDefault(); selectTab(tabBtns[0].dataset.tab,true); }
+  else if(e.key==="End"){ e.preventDefault(); selectTab(tabBtns[tabBtns.length-1].dataset.tab,true); }
+});
+
+function usedOptions(){ const arr=[]; state.components.forEach(function(c){ if(c.option && arr.indexOf(c.option)===-1) arr.push(c.option); }); return arr.sort(); }
+function generalIntro(){ const u=usedOptions(); return (u.length===1 && u[0]==="3") ? GENERAL_BANNED : GENERAL_DEFAULT; }
+function anyTransparency(){ return state.components.some(function(c){ return c.transparency && c.transparency!==TRANSP_DEFAULT; }); }
+function policyCell(c){ return c.option ? OPTIONS[c.option].policy : "-"; }
+function useParts(c){
+  if(c.option==="3") return null; // not applicable
+  const a=(c.permitted||"").trim(), n=(c.notpermitted||"").trim();
+  return {a:a,n:n};
+}
+
+function buildMarkdown(){
+  const L=[];
+  L.push("## Use of generative AI in this module","",generalIntro(),"");
+  const used=usedOptions();
+  if(used.length){
+    L.push("### What the policies mean","");
+    used.forEach(function(k){ L.push("**"+OPTIONS[k].policy+"**","",OPTIONS[k].student,""); });
+  }
+  L.push("### Assessment-specific instructions","");
+  L.push("| Assessment | GenAI policy | Use of generative AI (allowed vs not allowed) | Why this applies | Transparency requirement |");
+  L.push("|---|---|---|---|---|");
+  state.components.forEach(function(c){
+    L.push("| "+esc(nameOr(c))+" | "+policyCell(c)+" | "+useCellMd(c)+" | "+whyCellMd(c)+" | "+esc(c.transparency||TRANSP_DEFAULT)+" |");
+  });
+  L.push("");
+  if(anyTransparency()){
+    L.push("### Transparency","",TRANSPARENCY_NOTE,"",
+      "If a transparency statement is required for an assessment task, include the following with your submission, unless the task instructions specify another format:","",
+      "> "+STATEMENT.join("  \n> "),"",
+      "If you did not use generative AI for a task where a transparency statement is required, state:","",
+      "> I did not use generative AI for this assessment task.","");
+  }
+  return L.join("\n");
+}
+function useCellMd(c){
+  const p=useParts(c); if(!p) return "Not permitted for any part of this assessment.";
+  const parts=[]; if(p.a) parts.push("Allowed: "+fmtMd(p.a)); if(p.n) parts.push("Not allowed: "+fmtMd(p.n));
+  return parts.length?parts.join("<br>"):"-";
+}
+function whyCellMd(c){ const v=(c.whyapplies||"").trim(); return v?fmtMd(v):"-"; }
+
+function buildHTML(){
+  const TBL='style="border-collapse:collapse;width:100%"';
+  const TH='style="border:1px solid #cfd6dc;padding:6px 9px;text-align:left;vertical-align:top;background:#eef2f5"';
+  const TD='style="border:1px solid #cfd6dc;padding:6px 9px;text-align:left;vertical-align:top"';
+  let h="<h3>Use of generative AI in this module</h3>\n<p>"+he(generalIntro())+"</p>\n";
+  const used=usedOptions();
+  if(used.length){
+    h+="<h4>What the policies mean</h4>\n";
+    used.forEach(function(k){ h+="<p><strong>"+OPTIONS[k].policy+"</strong><br>"+OPTIONS[k].student+"</p>\n"; });
+  }
+  h+="<h4>Assessment-specific instructions</h4>\n<table "+TBL+"><thead><tr>"+
+     "<th "+TH+">Assessment</th><th "+TH+">GenAI policy</th><th "+TH+">Use of generative AI (allowed vs not allowed)</th><th "+TH+">Why this applies</th><th "+TH+">Transparency requirement</th>"+
+     "</tr></thead>\n<tbody>\n";
+  state.components.forEach(function(c){
+    h+="<tr><td "+TD+">"+he(nameOr(c))+"</td><td "+TD+">"+policyCell(c)+"</td><td "+TD+">"+useCellHtml(c)+"</td><td "+TD+">"+whyCellHtml(c)+"</td><td "+TD+">"+he(c.transparency||TRANSP_DEFAULT)+"</td></tr>\n";
+  });
+  h+="</tbody></table>\n";
+  if(anyTransparency()){
+    h+="<h4>Transparency</h4>\n<p>"+he(TRANSPARENCY_NOTE)+"</p>\n";
+    h+="<p>If a transparency statement is required, include the following with your submission, unless the task instructions specify another format:</p>\n";
+    h+="<blockquote>"+STATEMENT.map(he).join("<br>")+"</blockquote>\n";
+    h+="<p>If you did not use generative AI for a task where a transparency statement is required, state: <em>I did not use generative AI for this assessment task.</em></p>\n";
+  }
+  return h;
+}
+function useCellHtml(c){
+  const p=useParts(c); if(!p) return "Not permitted for any part of this assessment.";
+  const parts=[]; if(p.a) parts.push("Allowed: "+fmtHtml(p.a)); if(p.n) parts.push("Not allowed: "+fmtHtml(p.n));
+  return parts.length?parts.join("<br>"):"-";
+}
+function whyCellHtml(c){ const v=(c.whyapplies||"").trim(); return v?fmtHtml(v):"-"; }
+
+function buildRecord(){
+  const L=["# GenAI assessment reasoning record","",
+    "Private working record of the reasoning behind each assessment's GenAI option. Keep for your own files and as a justification trail (for example if a verification assessment is ever queried). Not for students.",""];
+  state.components.forEach(function(c,i){
+    const p = PURPOSES.filter(function(x){return x.k===c.purpose;})[0];
+    L.push("## "+(i+1)+". "+(c.name&&c.name.trim()?oneLine(c.name):"Untitled"),"");
+    L.push("- What is being assessed: "+(p?p.name:"-"));
+    L.push("- Learning outcomes: "+(c.ilo?oneLine(c.ilo):"-"));
+    L.push("- Students must show they can: "+(c.achievement?oneLine(c.achievement):"-"));
+    L.push("- Must stay the student's own work: "+(c.visible?oneLine(c.visible):"-"));
+    L.push("- Where GenAI could help: "+(c.support?oneLine(c.support):"-"));
+    L.push("- Could GenAI do the assessed work: "+(c.substitution?oneLine(c.substitution):"-"));
+    L.push("- Selected option: "+(c.option?OPTIONS[c.option].recordLabel:"-"));
+    L.push("- Why this option: "+(c.whyapplies?oneLine(c.whyapplies):"-"));
+    if(c.option==="2"||c.option==="3") L.push("- Design safeguard: "+(c.safeguard?oneLine(c.safeguard):"-"));
+    L.push("- Transparency requirement: "+(c.transparency||TRANSP_DEFAULT));
+    L.push("- Clarity check passed: "+(c.clarity?"Yes":"Not yet"));
+    L.push("");
+  });
+  return L.join("\n");
+}
+
+const outBody = document.getElementById("outBody");
+const outActions = document.getElementById("outActions");
+const OUT_HELP = {
+  preview:"Use Copy formatted to paste a styled table into Word or the Canvas visual editor. For the Canvas HTML editor, use the HTML tab instead.",
+  markdown:"Paste into a course manual, Obsidian, or anywhere that accepts Markdown.",
+  html:"In Canvas, open the rich content editor, click the < > (HTML editor) button, and paste there.",
+  record:"Your private reasoning trail. Keep it for your own files. It is not shown to students."
+};
+function renderOutput(){
+  const hasContent = state.components.some(function(c){ return c.option || (c.name && c.name.trim()); });
+  outActions.innerHTML="";
+  document.getElementById("outHelp").textContent = OUT_HELP[curTab] || "";
+  if(curTab==="preview"){
+    if(!hasContent){ outBody.innerHTML = '<div class="empty">Fill in an assessment on the left and the student-facing course-manual section appears here, ready to copy.</div>'; }
+    else {
+      outBody.innerHTML = '<div class="preview">'+buildHTML()+'</div>';
+      addBtnTo(outActions,"Copy formatted",function(){copyRich(buildHTML(),buildMarkdown(),"Formatted output copied. Paste into Word or the Canvas visual editor.");},true);
+      addBtnTo(outActions,"Copy as Markdown",function(){copy(buildMarkdown(),"Markdown copied");});
+    }
+  } else if(curTab==="markdown"){
+    outBody.innerHTML = '<pre class="code">'+he(buildMarkdown())+'</pre>'; addBtnTo(outActions,"Copy Markdown",function(){copy(buildMarkdown(),"Markdown copied");},true);
+  } else if(curTab==="html"){
+    outBody.innerHTML = '<pre class="code">'+he(buildHTML())+'</pre>'; addBtnTo(outActions,"Copy HTML",function(){copy(buildHTML(),"HTML copied, paste into the Canvas HTML editor");},true);
+  } else {
+    outBody.innerHTML = '<pre class="code">'+he(buildRecord())+'</pre>'; addBtnTo(outActions,"Copy reasoning record",function(){copy(buildRecord(),"Reasoning record copied");},true);
+  }
+}
+function addBtnTo(parent,label,fn,primary){ const b=document.createElement("button"); b.type="button"; b.textContent=label; if(primary) b.className="primary"; b.onclick=fn; parent.appendChild(b); }
+
+//// ---- clipboard / toast ----
+function copy(text,msg){
+  if(navigator.clipboard && navigator.clipboard.writeText){ navigator.clipboard.writeText(text).then(function(){toast(msg);}).catch(function(){fallbackCopy(text,msg);}); }
+  else { fallbackCopy(text,msg); }
+}
+function fallbackCopy(text,msg){ const ta=document.createElement("textarea"); ta.value=text; document.body.appendChild(ta); ta.select(); try{document.execCommand("copy"); toast(msg);}catch(e){toast("Copy failed");} document.body.removeChild(ta); }
+function copyRich(html,plain,msg){
+  if(window.ClipboardItem && navigator.clipboard && navigator.clipboard.write){
+    try{
+      const item=new ClipboardItem({"text/html":new Blob([html],{type:"text/html"}),"text/plain":new Blob([plain],{type:"text/plain"})});
+      navigator.clipboard.write([item]).then(function(){toast(msg);}).catch(function(){fallbackCopy(plain,msg);});
+    }catch(e){ fallbackCopy(plain,msg); }
+  } else { fallbackCopy(plain,msg); }
+}
+let toastT;
+function toast(m){ const t=document.getElementById("toast"); t.textContent=m; t.classList.add("show"); clearTimeout(toastT); toastT=setTimeout(function(){t.classList.remove("show");},2400); }
+
+//// ---- import / export (Markdown file with embedded JSON) ----
+function plainval(v){ return (v&&v.trim())?oneLine(v):"(not filled in)"; }
+function buildExport(){
+  const L=[];
+  L.push("# Generative AI policy worksheet","");
+  L.push("This file was exported from the generative AI policy builder. You can read and share it as a normal document. To keep working on it later, open it again with the Import button in the tool.","");
+  L.push("## Your assessments","");
+  state.components.forEach(function(c,i){
+    L.push("### "+(i+1)+". "+(c.name&&c.name.trim()?oneLine(c.name):"Untitled assessment"),"");
+    L.push("- Policy: "+(c.option?OPTIONS[c.option].recordLabel:"not selected yet"));
+    if(c.option!=="3"){
+      L.push("- What students may use GenAI for: "+plainval(c.permitted));
+      L.push("- What students may not use GenAI for: "+plainval(c.notpermitted));
+    } else {
+      L.push("- Use of GenAI: not permitted for any part of this assessment");
+    }
+    L.push("- Why this applies: "+plainval(c.whyapplies));
+    L.push("- Transparency requirement: "+(c.transparency||TRANSP_DEFAULT));
+    const p = PURPOSES.filter(function(x){return x.k===c.purpose;})[0];
+    const hasReason = p||c.ilo||c.achievement||c.visible||c.support||c.substitution||c.safeguard;
+    if(hasReason){
+      L.push("- Reasoning notes:");
+      if(p) L.push("  - What is being assessed: "+p.name);
+      if(c.ilo&&c.ilo.trim()) L.push("  - Learning outcomes: "+oneLine(c.ilo));
+      if(c.achievement&&c.achievement.trim()) L.push("  - Students must show they can: "+oneLine(c.achievement));
+      if(c.visible&&c.visible.trim()) L.push("  - Must stay the student's own work: "+oneLine(c.visible));
+      if(c.support&&c.support.trim()) L.push("  - Where GenAI could help: "+oneLine(c.support));
+      if(c.substitution&&c.substitution.trim()) L.push("  - Could GenAI do the assessed work: "+oneLine(c.substitution));
+      if(c.safeguard&&c.safeguard.trim()) L.push("  - Design safeguard: "+oneLine(c.safeguard));
+    }
+    L.push("");
+  });
+  L.push("## Do not edit below this line","");
+  L.push("The section below stores your answers so this file can be opened again in the tool. If you change it, the file may no longer import correctly.","");
+  L.push("```json");
+  L.push(JSON.stringify(state,null,2));
+  L.push("```","");
+  return L.join("\n");
+}
+function doExport(){
+  const blob=new Blob([buildExport()],{type:"text/markdown"});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement("a"); a.href=url; a.download="genai-policy-worksheet.md";
+  document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(url);
+  toast("Exported to genai-policy-worksheet.md");
+}
+function doImport(text){
+  const matches=[]; const re=/```json\s*([\s\S]*?)```/g; let m;
+  while((m=re.exec(text))!==null){ matches.push(m[1]); }
+  if(!matches.length) throw new Error("no data block");
+  const obj=JSON.parse(matches[matches.length-1]);
+  if(!obj || !Array.isArray(obj.components)) throw new Error("not a worksheet");
+  return migrate(obj);
+}
+document.getElementById("exportBtn").innerHTML = ICONS.download+"Export";
+document.getElementById("importBtn").innerHTML = ICONS.upload+"Import";
+document.getElementById("exportBtn").onclick = doExport;
+document.getElementById("importBtn").onclick = function(){ document.getElementById("fileInput").click(); };
+document.getElementById("fileInput").onchange = function(e){
+  const file=e.target.files[0]; if(!file) return;
+  const reader=new FileReader();
+  reader.onload=function(){
+    try{
+      const obj=doImport(reader.result);
+      const hasWork=state.components.some(function(c){return c.option||(c.name&&c.name.trim()&&c.name!=="Assessment 1");});
+      if(hasWork && !confirm("Replace your current work with the imported file?")){ return; }
+      state=obj; if(!state.mode) state.mode="guided";
+      setMode(state.mode); renderOutput(); save(); toast("Imported "+state.components.length+" assessment"+(state.components.length===1?"":"s"));
+    }catch(err){ alert("Could not read that file as a policy worksheet. Make sure it is a file exported from this tool, with its data block intact."); }
+  };
+  reader.readAsText(file); e.target.value="";
+};
+
+//// ---- mode + global controls ----
+const modeseg = document.getElementById("modeseg");
+function setMode(m){
+  state.mode=m;
+  [].slice.call(modeseg.querySelectorAll('[role="radio"]')).forEach(function(b){ b.setAttribute("aria-checked", b.dataset.mode===m ? "true":"false"); });
+  document.getElementById("modehint").textContent = MODE_HINTS[m];
+  renderInputs(); save();
+}
+modeseg.addEventListener("click",function(e){ const b=e.target.closest("[data-mode]"); if(b) setMode(b.dataset.mode); });
+modeseg.addEventListener("keydown",function(e){ if(e.key==="ArrowLeft"||e.key==="ArrowRight"){ e.preventDefault(); setMode(state.mode==="guided"?"quick":"guided"); } });
+
+document.getElementById("addBtn").onclick = function(){ addComponent(true); };
+document.getElementById("exampleBtn").onclick = function(){ state.components.push(EXAMPLE()); renderInputs(); renderOutput(); save(); toast("Example assessment added"); };
+document.getElementById("clearBtn").onclick = function(){
+  if(!confirm("Clear all assessments and saved data on this device?")) return;
+  state={mode:state.mode, components:[]}; addComponent(false); localStorage.removeItem(LS_KEY);
+  document.getElementById("savedNote").textContent=""; renderInputs(); renderOutput();
+};
+
+//// ---- first-run hint ----
+var HINT_KEY="fse-genai-hint-dismissed";
+try{ if(!localStorage.getItem(HINT_KEY)) document.getElementById("firstRun").hidden=false; }catch(e){}
+document.getElementById("dismissHint").onclick=function(){ document.getElementById("firstRun").hidden=true; try{localStorage.setItem(HINT_KEY,"1");}catch(e){} };
+
+//// ---- init ----
+setMode(state.mode);
+selectTab("preview",false);
+if(load()) document.getElementById("savedNote").textContent="Saved on this device";
+</script>
+</body>
+</html>
